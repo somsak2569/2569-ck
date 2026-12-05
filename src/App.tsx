@@ -11,6 +11,7 @@ import {
   isUserSomsak
 } from './utils/storage';
 import { getPatientAssessmentRounds, syncPatientLatestRound } from './utils/assessment';
+import { exportDatabaseBackupToJson } from './utils/dbBackup';
 import { testConnection, auth, logOutFirebase } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { 
@@ -62,6 +63,7 @@ export default function App() {
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [loginModalMode, setLoginModalMode] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
   const [isEmergencyGuideOpen, setIsEmergencyGuideOpen] = useState(false);
+  const [isBackingUpDb, setIsBackingUpDb] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'info' | 'error' } | null>(null);
 
   const showToast = (text: string, type: 'success' | 'info' | 'error' = 'success') => {
@@ -364,6 +366,27 @@ export default function App() {
     setViewingPatient(patient);
   };
 
+  const handleBackupDatabase = async () => {
+    if (!currentUser || isBackingUpDb) return;
+    setIsBackingUpDb(true);
+    try {
+      const result = await exportDatabaseBackupToJson({
+        currentUser,
+        patients,
+        users,
+      });
+      showToast(
+        `สำรองฐานข้อมูลสำเร็จ: ${result.fileName} (คนไข้ ${result.patientCount} ราย, การประเมิน ${result.roundCount} ครั้ง)`,
+        'success'
+      );
+    } catch (err) {
+      console.error('Database JSON backup error:', err);
+      showToast('ไม่สามารถสำรองฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง', 'error');
+    } finally {
+      setIsBackingUpDb(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#FFF0F3] flex flex-col font-sans selection:bg-rose-500 selection:text-white pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
       <OfflineIndicator />
@@ -388,6 +411,8 @@ export default function App() {
         }}
         accessiblePatientCount={accessiblePatients.length}
         onStartNewScreening={handleStartScreening}
+        onBackupDatabase={handleBackupDatabase}
+        isBackingUpDb={isBackingUpDb}
       />
 
       {/* Toast Alert */}
@@ -430,6 +455,8 @@ export default function App() {
               onViewPatient={handleViewPatientDetail}
               onViewPatientCompare={handleViewPatientCompare}
               onViewPatientList={() => setActiveTab('patient_list')}
+              onBackupDatabase={handleBackupDatabase}
+              isBackingUpDb={isBackingUpDb}
             />
           )
         )}
@@ -460,6 +487,8 @@ export default function App() {
             onEditPatient={handleEditPatient}
             onDeletePatient={handleDeletePatient}
             onStartNewScreening={handleStartScreening}
+            onBackupDatabase={handleBackupDatabase}
+            isBackingUpDb={isBackingUpDb}
           />
         )}
 
@@ -473,6 +502,8 @@ export default function App() {
             }}
             onUpdateUser={handleUpdateUser}
             onDeleteUser={handleDeleteUser}
+            onBackupDatabase={handleBackupDatabase}
+            isBackingUpDb={isBackingUpDb}
           />
         )}
       </main>

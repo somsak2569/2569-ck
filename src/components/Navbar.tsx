@@ -18,7 +18,9 @@ import {
   UserPlus,
   Users,
   ShieldAlert,
-  Eye
+  Eye,
+  Download,
+  Loader2
 } from 'lucide-react';
 import { EMERGENCY_CONTACTS } from '../data/chiangklangData';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -33,6 +35,8 @@ interface NavbarProps {
   onChangeTab?: (tab: ActiveTab) => void;
   accessiblePatientCount?: number;
   onStartNewScreening?: () => void;
+  onBackupDatabase?: () => void;
+  isBackingUpDb?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -45,6 +49,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onChangeTab,
   accessiblePatientCount = 0,
   onStartNewScreening,
+  onBackupDatabase,
+  isBackingUpDb = false,
 }) => {
   const [showEmergencyModal, setShowEmergencyModal] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -130,6 +136,26 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* PWA Install Button */}
             <PWAInstallButton variant="navbar" />
+
+            {/* Database Backup (.JSON) Icon Button */}
+            {currentUser.role !== 'CITIZEN' && onBackupDatabase && (
+              <button
+                type="button"
+                onClick={onBackupDatabase}
+                disabled={isBackingUpDb}
+                className="flex items-center gap-1 sm:gap-1.5 bg-emerald-600/90 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-60 text-white font-bold text-[11px] sm:text-xs px-2 sm:px-2.5 py-1.5 rounded-xl shadow-xs transition border border-emerald-300/60 shrink-0 cursor-pointer"
+                title="สำรองฐานข้อมูล (.JSON) และดาวน์โหลดลงเครื่อง"
+              >
+                {isBackingUpDb ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Database className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
+                )}
+                <Download className="w-3 h-3 text-emerald-100 hidden sm:inline shrink-0" />
+                <span className="hidden md:inline">สำรอง DB (.JSON)</span>
+                <span className="sm:inline md:hidden text-[10px]">DB</span>
+              </button>
+            )}
 
             {/* Logout Button */}
             <button

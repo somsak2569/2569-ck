@@ -4,7 +4,9 @@ import {
   getDocs, 
   setDoc, 
   deleteDoc, 
-  onSnapshot 
+  onSnapshot,
+  query,
+  limit
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { PatientScreening, User } from '../types';
@@ -222,3 +224,38 @@ export async function seedInitialDataIfEmpty(initialUsers: User[], initialPatien
     console.warn('Initial seeding notice:', e);
   }
 }
+
+/**
+ * Fetch bounded snapshots of users and patients from Firestore for JSON DB backup
+ */
+export async function fetchCollectionsForBackup(): Promise<{
+  fromCloud: boolean;
+  users: User[];
+  patients: PatientScreening[];
+}> {
+  try {
+    const [usersSnap, patientsSnap] = await Promise.all([
+      getDocs(query(collection(db, USERS_COLLECTION), limit(1000))),
+      getDocs(query(collection(db, PATIENTS_COLLECTION), limit(2000))),
+    ]);
+
+    const users = usersSnap.docs
+      .map((d) => d.data() as User)
+      .filter((u) => !isUserSomsak(u));
+    const patients = patientsSnap.docs.map((d) => d.data() as PatientScreening);
+
+    return {
+      fromCloud: true,
+      users,
+      patients,
+    };
+  } catch (err) {
+    console.warn('Firestore backup fetch fallback to local cache:', err);
+    return {
+      fromCloud: false,
+      users: [],
+      patients: [],
+    };
+  }
+}
+

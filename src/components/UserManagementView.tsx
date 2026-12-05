@@ -22,7 +22,9 @@ import {
   Edit3,
   Trash2,
   Database,
-  Filter
+  Filter,
+  Download,
+  Loader2
 } from 'lucide-react';
 
 interface UserManagementViewProps {
@@ -31,6 +33,8 @@ interface UserManagementViewProps {
   onOpenRegister: () => void;
   onUpdateUser: (updatedUser: User) => void;
   onDeleteUser: (userId: string) => void;
+  onBackupDatabase?: () => void;
+  isBackingUpDb?: boolean;
 }
 
 export const UserManagementView: React.FC<UserManagementViewProps> = ({
@@ -39,6 +43,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   onOpenRegister,
   onUpdateUser,
   onDeleteUser,
+  onBackupDatabase,
+  isBackingUpDb = false,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
@@ -119,6 +125,23 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {currentUser.role !== 'CITIZEN' && onBackupDatabase && (
+              <button
+                type="button"
+                onClick={onBackupDatabase}
+                disabled={isBackingUpDb}
+                className="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 text-emerald-900 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                title="สำรองฐานข้อมูล (.JSON) และดาวน์โหลด"
+              >
+                {isBackingUpDb ? (
+                  <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
+                ) : (
+                  <Database className="w-4 h-4 text-emerald-600" />
+                )}
+                <Download className="w-3.5 h-3.5 text-emerald-700" />
+                <span>{isBackingUpDb ? 'กำลังสำรอง...' : 'สำรอง DB (.JSON)'}</span>
+              </button>
+            )}
             <button
               onClick={handleExportMembers}
               className="px-3.5 py-2 rounded-xl border border-pink-200 bg-pink-50 hover:bg-pink-100 text-rose-900 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"

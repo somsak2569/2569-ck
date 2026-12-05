@@ -28,7 +28,10 @@ import {
   BarChart3,
   Megaphone,
   Hammer,
-  UserX
+  UserX,
+  Database,
+  Download,
+  Loader2
 } from 'lucide-react';
 
 interface DashboardViewProps {
@@ -38,6 +41,8 @@ interface DashboardViewProps {
   onViewPatient: (patient: PatientScreening) => void;
   onViewPatientCompare?: (patient: PatientScreening) => void;
   onViewPatientList: () => void;
+  onBackupDatabase?: () => void;
+  isBackingUpDb?: boolean;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -47,6 +52,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onViewPatient,
   onViewPatientCompare,
   onViewPatientList,
+  onBackupDatabase,
+  isBackingUpDb = false,
 }) => {
   const [selectedTambonFilter, setSelectedTambonFilter] = useState<string>('ทั้งหมด');
   const [selectedGroupFilter, setSelectedGroupFilter] = useState<'ALL' | ScreeningGroupType>('ALL');
@@ -219,6 +226,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
               <span>ดาวน์โหลด Excel (.xlsx)</span>
             </button>
+            {currentUser.role !== 'CITIZEN' && onBackupDatabase && (
+              <button
+                type="button"
+                onClick={onBackupDatabase}
+                disabled={isBackingUpDb}
+                className="px-4 py-2.5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 disabled:opacity-60 text-white font-bold text-xs sm:text-sm border border-emerald-300/50 backdrop-blur-xs transition flex items-center gap-2 shadow-xs cursor-pointer"
+                title="สำรองฐานข้อมูลทั้งหมดเป็นไฟล์ .JSON และดาวน์โหลด"
+              >
+                {isBackingUpDb ? (
+                  <Loader2 className="w-4 h-4 text-emerald-200 animate-spin" />
+                ) : (
+                  <Database className="w-4 h-4 text-emerald-200" />
+                )}
+                <Download className="w-3.5 h-3.5 text-emerald-200" />
+                <span>{isBackingUpDb ? 'กำลังสำรอง DB...' : 'สำรอง DB (.JSON)'}</span>
+              </button>
+            )}
           </div>
         </div>
 

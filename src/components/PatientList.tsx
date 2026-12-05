@@ -29,6 +29,9 @@ import {
   TrendingUp,
   Minus,
   Users,
+  Database,
+  Download,
+  Loader2,
 } from 'lucide-react';
 
 interface PatientListProps {
@@ -40,6 +43,8 @@ interface PatientListProps {
   onEditPatient: (patient: PatientScreening) => void;
   onDeletePatient: (patientId: string) => void;
   onStartNewScreening: () => void;
+  onBackupDatabase?: () => void;
+  isBackingUpDb?: boolean;
 }
 
 export const PatientList: React.FC<PatientListProps> = ({
@@ -51,6 +56,8 @@ export const PatientList: React.FC<PatientListProps> = ({
   onEditPatient,
   onDeletePatient,
   onStartNewScreening,
+  onBackupDatabase,
+  isBackingUpDb = false,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
@@ -127,6 +134,23 @@ export const PatientList: React.FC<PatientListProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {currentUser.role !== 'CITIZEN' && onBackupDatabase && (
+              <button
+                type="button"
+                onClick={onBackupDatabase}
+                disabled={isBackingUpDb}
+                className="px-3.5 py-2 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-60 text-indigo-900 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                title="สำรองฐานข้อมูล (.JSON) และดาวน์โหลดลงเครื่อง"
+              >
+                {isBackingUpDb ? (
+                  <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
+                ) : (
+                  <Database className="w-4 h-4 text-indigo-600" />
+                )}
+                <Download className="w-3.5 h-3.5 text-indigo-700" />
+                <span>{isBackingUpDb ? 'กำลังสำรอง DB...' : 'สำรอง DB (.JSON)'}</span>
+              </button>
+            )}
             <button
               onClick={handleExport}
               className="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
