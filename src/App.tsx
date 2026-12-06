@@ -8,7 +8,8 @@ import {
   getStoredPatients, 
   savePatients, 
   getAccessiblePatients,
-  isUserSomsak
+  isExcludedUser,
+  isExcludedPatient
 } from './utils/storage';
 import { getPatientAssessmentRounds, syncPatientLatestRound } from './utils/assessment';
 import { exportDatabaseBackupToJson } from './utils/dbBackup';
@@ -87,12 +88,12 @@ export default function App() {
       try {
         const cloudUsers = await fetchUsersFromFirestore();
         if (cloudUsers && cloudUsers.length > 0) {
-          const cleanCloudUsers = cloudUsers.filter((u) => !isUserSomsak(u));
+          const cleanCloudUsers = cloudUsers.filter((u) => !isExcludedUser(u));
           setUsersState((prev) => {
             const cloudIds = new Set(cleanCloudUsers.map((u) => u.id));
             const merged = [...cleanCloudUsers];
             for (const localUser of prev) {
-              if (!cloudIds.has(localUser.id) && !isUserSomsak(localUser)) {
+              if (!cloudIds.has(localUser.id) && !isExcludedUser(localUser)) {
                 merged.push(localUser);
               }
             }
@@ -105,11 +106,12 @@ export default function App() {
 
         const cloudPatients = await fetchPatientsFromFirestore();
         if (cloudPatients && cloudPatients.length > 0) {
-          setPatientsState(cloudPatients);
-          savePatients(cloudPatients);
+          const cleanPatients = cloudPatients.filter((p) => !isExcludedPatient(p));
+          setPatientsState(cleanPatients);
+          savePatients(cleanPatients);
         }
 
-        // Clean up legacy test accounts in background without blocking
+        // Clean up removed accounts/records from Firestore in background
         purgeSomsakAdminFromFirestore().catch((e) => console.warn('Background purge notice:', e));
       } catch (e) {
         console.warn('Initial cloud sync notice:', e);
@@ -124,7 +126,7 @@ export default function App() {
           const cloudIdSet = new Set(cloudUsers.map((u) => u.id));
           const merged = [...cloudUsers];
           for (const localUser of prevUsers) {
-            if (!cloudIdSet.has(localUser.id) && !isUserSomsak(localUser)) {
+            if (!cloudIdSet.has(localUser.id) && !isExcludedUser(localUser)) {
               merged.push(localUser);
             }
           }
@@ -136,8 +138,9 @@ export default function App() {
 
     const unsubscribePatients = subscribeToPatients((cloudPatients) => {
       if (cloudPatients && cloudPatients.length > 0) {
-        setPatientsState(cloudPatients);
-        savePatients(cloudPatients);
+        const cleanPatients = cloudPatients.filter((p) => !isExcludedPatient(p));
+        setPatientsState(cleanPatients);
+        savePatients(cleanPatients);
       }
     });
 
@@ -146,10 +149,10 @@ export default function App() {
       if (firebaseUser) {
         console.log('Firebase user authenticated:', firebaseUser.email || firebaseUser.uid);
         setCurrentUserState((prev) => {
-          if (prev && !isUserSomsak(prev)) return prev;
+          if (prev && !isExcludedUser(prev)) return prev;
           const email = firebaseUser.email?.toLowerCase() || '';
           const isAdminEmail = email === 'thaipasit5@gmail.com' || email === 'som9999sak@gmail.com';
-          const cleanUsers = users.filter((u) => !isUserSomsak(u));
+          const cleanUsers = users.filter((u) => !isExcludedUser(u));
           const matched = cleanUsers.find(
             (u) =>
               (u.email && u.email.toLowerCase() === email) ||
@@ -173,7 +176,7 @@ export default function App() {
   }, []);
 
   const handleSelectUser = (user: User) => {
-    if (isUserSomsak(user)) {
+    if (isExcludedUser(user)) {
       showToast('ไม่พบบัญชีผู้ใช้นี้ในระบบ', 'error');
       return;
     }
@@ -183,7 +186,7 @@ export default function App() {
   };
 
   const handleRegisterUser = async (newUser: User) => {
-    const cleanCurrent = users.filter((u) => !isUserSomsak(u));
+    const cleanCurrent = users.filter((u) => !isExcludedUser(u));
     const updatedUsers = [...cleanCurrent, newUser];
     setUsersState(updatedUsers);
     saveUsers(updatedUsers);
@@ -197,11 +200,11 @@ export default function App() {
   };
 
   const handleUpdateUser = (updatedUser: User) => {
-    if (isUserSomsak(updatedUser)) {
+    if (isExcludedUser(updatedUser)) {
       handleDeleteUser(updatedUser.id);
       return;
     }
-    const updatedUsers = users.filter((u) => !isUserSomsak(u)).map((u) => (u.id === updatedUser.id ? updatedUser : u));
+    const updatedUsers = users.filter((u) => !isExcludedUser(u)).map((u) => (u.id === updatedUser.id ? updatedUser : u));
     setUsersState(updatedUsers);
     saveUsers(updatedUsers);
     saveUserToFirestore(updatedUser).catch((e) => console.warn('User updated locally, cloud sync pending:', e));

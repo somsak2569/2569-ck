@@ -39,6 +39,66 @@ export const isUserSomsak = (u: Partial<User> | null | undefined): boolean => {
 };
 
 /**
+ * Filter out removed user นายสมัคร โนราช
+ */
+export const isUserSamak = (u: Partial<User> | null | undefined): boolean => {
+  if (!u) return false;
+  const fullName = (u.fullName || '').trim();
+  const username = (u.username || '').trim();
+  const id = (u.id || '').trim();
+  return (
+    id === 'user-1791450214458' ||
+    (fullName.includes('สมัคร') && fullName.includes('โนราช')) ||
+    (username === 'สมัคร' && (fullName.includes('สมัคร') || u.phone === '0879991752' || !fullName))
+  );
+};
+
+/**
+ * Filter out removed user นายมนัส อดทน
+ */
+export const isUserManasOdtan = (u: Partial<User> | null | undefined): boolean => {
+  if (!u) return false;
+  const fullName = (u.fullName || '').trim();
+  const username = (u.username || '').trim();
+  return (
+    (fullName.includes('มนัส') && fullName.includes('อดทน')) ||
+    (username.includes('มนัส') && username.includes('อดทน'))
+  );
+};
+
+/**
+ * Combined check for all users permanently removed from the system
+ */
+export const isExcludedUser = (u: Partial<User> | null | undefined): boolean => {
+  return isUserSomsak(u) || isUserSamak(u) || isUserManasOdtan(u);
+};
+
+/**
+ * Filter out any patient record for นายสมัคร โนราช
+ */
+export const isPatientSamak = (p: Partial<PatientScreening> | null | undefined): boolean => {
+  if (!p) return false;
+  const fullName = (p.fullName || '').trim();
+  return fullName.includes('สมัคร') && fullName.includes('โนราช');
+};
+
+/**
+ * Filter out any patient record for นายมนัส อดทน (ไม่กระทบ นายมนัส ปัญญาแก้ว)
+ */
+export const isPatientManasOdtan = (p: Partial<PatientScreening> | null | undefined): boolean => {
+  if (!p) return false;
+  const fullName = (p.fullName || '').trim();
+  return fullName.includes('มนัส') && fullName.includes('อดทน');
+};
+
+/**
+ * Combined check for all patient records permanently removed from the system
+ */
+export const isExcludedPatient = (p: Partial<PatientScreening> | null | undefined): boolean => {
+  return isPatientSamak(p) || isPatientManasOdtan(p);
+};
+
+/**
  * Helper to normalize Thai digits and clean invisible Unicode characters
  */
 const normalizeInputString = (str: string): string => {
@@ -124,13 +184,13 @@ export const getStoredUsers = (): User[] => {
   try {
     const raw = localStorage.getItem(USERS_STORAGE_KEY);
     if (!raw) {
-      const initialClean = INITIAL_USERS.filter((u) => !isUserSomsak(u));
+      const initialClean = INITIAL_USERS.filter((u) => !isExcludedUser(u));
       localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(initialClean));
       return initialClean;
     }
     const parsed: User[] = JSON.parse(raw);
     const cleaned = parsed
-      .filter((u) => !isUserSomsak(u))
+      .filter((u) => !isExcludedUser(u))
       .map((u) => {
         if (u.id === 'user-admin' || u.username?.toLowerCase() === 'admin') {
           return {
@@ -150,7 +210,7 @@ export const getStoredUsers = (): User[] => {
 
     // Ensure all standard personnel from INITIAL_USERS exist in stored list
     for (const initU of INITIAL_USERS) {
-      if (!isUserSomsak(initU) && !cleaned.some((u) => u.id === initU.id || u.username.toLowerCase() === initU.username.toLowerCase())) {
+      if (!isExcludedUser(initU) && !cleaned.some((u) => u.id === initU.id || u.username.toLowerCase() === initU.username.toLowerCase())) {
         cleaned.push(initU);
       }
     }
@@ -158,14 +218,14 @@ export const getStoredUsers = (): User[] => {
     // Ensure default admin is ALWAYS present in the system
     const hasAdmin = cleaned.some((u) => u.role === 'ADMIN' || u.username?.toLowerCase() === 'admin');
     if (!hasAdmin) {
-      const defaultAdmin = INITIAL_USERS.find((u) => !isUserSomsak(u));
+      const defaultAdmin = INITIAL_USERS.find((u) => !isExcludedUser(u));
       if (defaultAdmin) {
         cleaned.unshift(defaultAdmin);
       }
     }
 
     if (cleaned.length === 0) {
-      const initialClean = INITIAL_USERS.filter((u) => !isUserSomsak(u));
+      const initialClean = INITIAL_USERS.filter((u) => !isExcludedUser(u));
       saveUsers(initialClean);
       return initialClean;
     }
@@ -174,12 +234,12 @@ export const getStoredUsers = (): User[] => {
     return cleaned;
   } catch (e) {
     console.error('Error reading users from localStorage', e);
-    return INITIAL_USERS.filter((u) => !isUserSomsak(u));
+    return INITIAL_USERS.filter((u) => !isExcludedUser(u));
   }
 };
 
 export const saveUsers = (users: User[]) => {
-  const sanitized = users.filter((u) => !isUserSomsak(u));
+  const sanitized = users.filter((u) => !isExcludedUser(u));
   localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(sanitized));
 };
 
@@ -187,23 +247,30 @@ export const getStoredPatients = (): PatientScreening[] => {
   try {
     const raw = localStorage.getItem(PATIENTS_STORAGE_KEY);
     if (!raw) {
-      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(INITIAL_PATIENTS));
-      return INITIAL_PATIENTS;
+      const cleanInitial = INITIAL_PATIENTS.filter((p) => !isExcludedPatient(p));
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(cleanInitial));
+      return cleanInitial;
     }
     const parsed: PatientScreening[] = JSON.parse(raw);
-    const updated = parsed.map((p) => ({
-      ...p,
-      mentorHospital: migrateHospitalName(p.mentorHospital),
-    }));
+    const updated = parsed
+      .filter((p) => !isExcludedPatient(p))
+      .map((p) => ({
+        ...p,
+        mentorHospital: migrateHospitalName(p.mentorHospital),
+      }));
+    if (updated.length !== parsed.length) {
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updated));
+    }
     return updated;
   } catch (e) {
     console.error('Error reading patients from localStorage', e);
-    return INITIAL_PATIENTS;
+    return INITIAL_PATIENTS.filter((p) => !isExcludedPatient(p));
   }
 };
 
 export const savePatients = (patients: PatientScreening[]) => {
-  localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(patients));
+  const sanitized = patients.filter((p) => !isExcludedPatient(p));
+  localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(sanitized));
 };
 
 export const getCurrentUser = (): User | null => {
@@ -212,7 +279,7 @@ export const getCurrentUser = (): User | null => {
 };
 
 export const setCurrentUser = (user: User | null) => {
-  if (!user || isUserSomsak(user)) {
+  if (!user || isExcludedUser(user)) {
     localStorage.removeItem(CURRENT_USER_KEY);
   } else {
     localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
@@ -304,7 +371,11 @@ export const canUserModifyPatient = (user: User, patient: PatientScreening): boo
 
 // Reset system data to initial state
 export const resetDemoData = () => {
-  localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(INITIAL_USERS));
-  localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(INITIAL_PATIENTS));
-  localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(INITIAL_USERS[0]));
+  const cleanUsers = INITIAL_USERS.filter((u) => !isExcludedUser(u));
+  const cleanPatients = INITIAL_PATIENTS.filter((p) => !isExcludedPatient(p));
+  localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(cleanUsers));
+  localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(cleanPatients));
+  if (cleanUsers[0]) {
+    localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(cleanUsers[0]));
+  }
 };

@@ -2,7 +2,7 @@ import { PatientScreening, User } from '../types';
 import { firebaseInfo } from '../firebase';
 import { fetchCollectionsForBackup } from '../services/firestoreSync';
 import { getPatientAssessmentRounds } from './assessment';
-import { getAccessiblePatients, isUserSomsak } from './storage';
+import { getAccessiblePatients, isExcludedUser, isExcludedPatient } from './storage';
 
 export interface DatabaseBackupResult {
   fileName: string;
@@ -43,13 +43,15 @@ export async function exportDatabaseBackupToJson(params: {
   const cloudSnapshot = await fetchCollectionsForBackup();
   const isFromCloud = cloudSnapshot.fromCloud;
 
-  const mergedPatientsRaw = isFromCloud
-    ? mergeById(cloudSnapshot.patients, fallbackPatients)
-    : fallbackPatients;
+  const mergedPatientsRaw = (
+    isFromCloud
+      ? mergeById(cloudSnapshot.patients, fallbackPatients)
+      : fallbackPatients
+  ).filter((p) => !isExcludedPatient(p));
 
   const mergedUsersRaw = (
     isFromCloud ? mergeById(cloudSnapshot.users, fallbackUsers) : fallbackUsers
-  ).filter((u) => !isUserSomsak(u));
+  ).filter((u) => !isExcludedUser(u));
 
   // Respect user role boundary for backup scope
   const scopedPatients =

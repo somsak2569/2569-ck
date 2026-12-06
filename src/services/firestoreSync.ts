@@ -10,22 +10,34 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { PatientScreening, User } from '../types';
-import { isUserSomsak } from '../utils/storage';
+import { isExcludedUser, isExcludedPatient } from '../utils/storage';
 
 const USERS_COLLECTION = 'users';
 const PATIENTS_COLLECTION = 'patients';
 
 /**
- * Automatically purge any document corresponding to admin สมศักดิ์ สุทธการ from Firestore
+ * Automatically purge any document corresponding to removed accounts/records (สมศักดิ์ สุทธการ, นายสมัคร โนราช, นายมนัส อดทน) from Firestore
  */
 export async function purgeSomsakAdminFromFirestore(): Promise<void> {
   try {
-    const snap = await getDocs(collection(db, USERS_COLLECTION));
-    for (const d of snap.docs) {
+    const [userSnap, patientSnap] = await Promise.all([
+      getDocs(collection(db, USERS_COLLECTION)),
+      getDocs(collection(db, PATIENTS_COLLECTION)),
+    ]);
+
+    for (const d of userSnap.docs) {
       const u = d.data() as User;
-      if (isUserSomsak(u) || d.id === 'user-somsak') {
+      if (isExcludedUser(u) || d.id === 'user-somsak' || d.id === 'user-1791450214458') {
         await deleteDoc(doc(db, USERS_COLLECTION, d.id));
         console.info(`Successfully purged user ${u.fullName || d.id} from Firestore`);
+      }
+    }
+
+    for (const d of patientSnap.docs) {
+      const p = d.data() as PatientScreening;
+      if (isExcludedPatient(p)) {
+        await deleteDoc(doc(db, PATIENTS_COLLECTION, d.id));
+        console.info(`Successfully purged patient ${p.fullName || d.id} from Firestore`);
       }
     }
   } catch (err) {
@@ -42,7 +54,7 @@ export async function fetchUsersFromFirestore(): Promise<User[]> {
     const cleanUsers: User[] = [];
     for (const d of snap.docs) {
       const u = d.data() as User;
-      if (isUserSomsak(u) || d.id === 'user-somsak') {
+      if (isExcludedUser(u) || d.id === 'user-somsak' || d.id === 'user-1791450214458') {
         deleteDoc(doc(db, USERS_COLLECTION, d.id)).catch((e) =>
           console.warn('Could not delete purged user doc from Firestore:', e)
         );
@@ -69,7 +81,7 @@ export function subscribeToUsers(
     (snapshot) => {
       const list = snapshot.docs
         .map((d) => d.data() as User)
-        .filter((u) => !isUserSomsak(u));
+        .filter((u) => !isExcludedUser(u));
       onUpdate(list);
     },
     (err) => {
@@ -108,7 +120,7 @@ export function sanitizeForFirestore<T>(data: T): T {
  * Save / Update a user in Firestore
  */
 export async function saveUserToFirestore(user: User): Promise<void> {
-  if (isUserSomsak(user)) {
+  if (isExcludedUser(user)) {
     return;
   }
   const path = `${USERS_COLLECTION}/${user.id}`;
@@ -142,7 +154,18 @@ export async function deleteUserFromFirestore(userId: string): Promise<void> {
 export async function fetchPatientsFromFirestore(): Promise<PatientScreening[]> {
   try {
     const snap = await getDocs(collection(db, PATIENTS_COLLECTION));
-    return snap.docs.map((d) => d.data() as PatientScreening);
+    const cleanPatients: PatientScreening[] = [];
+    for (const d of snap.docs) {
+      const p = d.data() as PatientScreening;
+      if (isExcludedPatient(p)) {
+        deleteDoc(doc(db, PATIENTS_COLLECTION, d.id)).catch((e) =>
+          console.warn('Could not delete purged patient doc from Firestore:', e)
+        );
+      } else {
+        cleanPatients.push(p);
+      }
+    }
+    return cleanPatients;
   } catch (err) {
     console.error('Error fetching patients from Firestore:', err);
     return [];
@@ -153,6 +176,9 @@ export async function fetchPatientsFromFirestore(): Promise<PatientScreening[]> 
  * Save or update a patient screening record in Firestore
  */
 export async function savePatientToFirestore(patient: PatientScreening): Promise<void> {
+  if (isExcludedPatient(patient)) {
+    return;
+  }
   const path = `${PATIENTS_COLLECTION}/${patient.id}`;
   try {
     const cleanPatient = sanitizeForFirestore(patient);
@@ -188,7 +214,9 @@ export function subscribeToPatients(
   return onSnapshot(
     collection(db, PATIENTS_COLLECTION),
     (snapshot) => {
-      const list = snapshot.docs.map((docSnap) => docSnap.data() as PatientScreening);
+      const list = snapshot.docs
+        .map((docSnap) => docSnap.data() as PatientScreening)
+        .filter((p) => !isExcludedPatient(p));
       onUpdate(list);
     },
     (err) => {
@@ -206,7 +234,7 @@ export async function seedInitialDataIfEmpty(initialUsers: User[], initialPatien
     const userSnap = await getDocs(collection(db, USERS_COLLECTION));
     if (userSnap.empty && initialUsers.length > 0) {
       for (const u of initialUsers) {
-        if (!isUserSomsak(u)) {
+        if (!isExcludedUser(u)) {
           await setDoc(doc(db, USERS_COLLECTION, u.id), sanitizeForFirestore(u));
         }
       }
@@ -216,7 +244,9 @@ export async function seedInitialDataIfEmpty(initialUsers: User[], initialPatien
     const patientSnap = await getDocs(collection(db, PATIENTS_COLLECTION));
     if (patientSnap.empty && initialPatients.length > 0) {
       for (const p of initialPatients) {
-        await setDoc(doc(db, PATIENTS_COLLECTION, p.id), sanitizeForFirestore(p));
+        if (!isExcludedPatient(p)) {
+          await setDoc(doc(db, PATIENTS_COLLECTION, p.id), sanitizeForFirestore(p));
+        }
       }
       console.info('Seeded initial patients into Firestore');
     }
@@ -241,8 +271,10 @@ export async function fetchCollectionsForBackup(): Promise<{
 
     const users = usersSnap.docs
       .map((d) => d.data() as User)
-      .filter((u) => !isUserSomsak(u));
-    const patients = patientsSnap.docs.map((d) => d.data() as PatientScreening);
+      .filter((u) => !isExcludedUser(u));
+    const patients = patientsSnap.docs
+      .map((d) => d.data() as PatientScreening)
+      .filter((p) => !isExcludedPatient(p));
 
     return {
       fromCloud: true,

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { User, UserRole } from '../types';
 import { CHIANG_KLANG_TAMBONS } from '../data/chiangklangData';
 import { INITIAL_USERS } from '../data/mockData';
-import { isUserSomsak, verifyUserPassword } from '../utils/storage';
+import { isExcludedUser, verifyUserPassword } from '../utils/storage';
 import { fetchUsersFromFirestore } from '../services/firestoreSync';
 import { 
   X, 
@@ -122,12 +122,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       return;
     }
 
-    const cleanUsers = users.filter((u) => !isUserSomsak(u));
+    const cleanUsers = users.filter((u) => !isExcludedUser(u));
 
     // Flexible matching for Thai names, usernames, phones, emails, and admin aliases
     const cleanDigits = rawInput.replace(/[^0-9]/g, '');
     const matchUser = (u: User) => {
-      if (isUserSomsak(u)) return false;
+      if (isExcludedUser(u)) return false;
       const uName = (u.username || '').toLowerCase().trim();
       const uEmail = (u.email || '').toLowerCase().trim();
       const uFull = (u.fullName || '').toLowerCase().trim();
@@ -175,7 +175,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       try {
         const cloudUsers = await fetchUsersFromFirestore();
         if (cloudUsers && cloudUsers.length > 0) {
-          const freshClean = cloudUsers.filter((u) => !isUserSomsak(u));
+          const freshClean = cloudUsers.filter((u) => !isExcludedUser(u));
           userFound = freshClean.find(matchUser);
         }
       } catch (err) {

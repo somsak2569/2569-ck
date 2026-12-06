@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { User } from '../types';
 import { CHIANG_KLANG_TAMBONS } from '../data/chiangklangData';
 import { exportMembersToExcel } from '../utils/excelExport';
-import { isUserSomsak } from '../utils/storage';
+import { isExcludedUser } from '../utils/storage';
 import { UserDetailModal } from './UserDetailModal';
 import { UserEditModal } from './UserEditModal';
 import { UserDeleteModal } from './UserDeleteModal';
@@ -57,7 +57,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
 
   const isAdmin = currentUser.role === 'ADMIN';
 
-  const cleanUsers = users.filter((u) => !isUserSomsak(u));
+  const cleanUsers = users.filter((u) => !isExcludedUser(u));
 
   // Counts by role
   const adminCount = cleanUsers.filter((u) => u.role === 'ADMIN').length;

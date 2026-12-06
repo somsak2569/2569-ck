@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { User } from '../types';
 import { INITIAL_USERS } from '../data/mockData';
-import { isUserSomsak, verifyUserPassword } from '../utils/storage';
+import { isExcludedUser, verifyUserPassword } from '../utils/storage';
 import { fetchUsersFromFirestore } from '../services/firestoreSync';
 import { CHIANG_KLANG_TAMBONS } from '../data/chiangklangData';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -106,12 +106,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       return;
     }
 
-    const cleanUsers = users.filter((u) => !isUserSomsak(u));
+    const cleanUsers = users.filter((u) => !isExcludedUser(u));
 
     // Flexible matching for Thai names, usernames, phones, emails, and admin aliases
     const cleanDigits = rawInput.replace(/[^0-9]/g, '');
     const matchUser = (u: User) => {
-      if (isUserSomsak(u)) return false;
+      if (isExcludedUser(u)) return false;
       const uName = (u.username || '').toLowerCase().trim();
       const uEmail = (u.email || '').toLowerCase().trim();
       const uFull = (u.fullName || '').toLowerCase().trim();
@@ -159,7 +159,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       try {
         const cloudUsers = await fetchUsersFromFirestore();
         if (cloudUsers && cloudUsers.length > 0) {
-          const freshClean = cloudUsers.filter((u) => !isUserSomsak(u));
+          const freshClean = cloudUsers.filter((u) => !isExcludedUser(u));
           userFound = freshClean.find(matchUser);
         }
       } catch (err) {
@@ -227,7 +227,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
     // Duplicate check
     const isDuplicate = [...users, ...INITIAL_USERS].some(
-      (u) => !isUserSomsak(u) && (u.username || '').toLowerCase() === trimmedUsername.toLowerCase()
+      (u) => !isExcludedUser(u) && (u.username || '').toLowerCase() === trimmedUsername.toLowerCase()
     );
 
     if (isDuplicate) {
