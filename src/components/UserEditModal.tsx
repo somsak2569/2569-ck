@@ -381,6 +381,9 @@ export const UserEditModal: React.FC<UserEditModalProps> = ({
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-teal-500 outline-none font-medium"
                 >
                   <option value="ทั้งหมด">ทุกหมู่บ้าน</option>
+                  {village && village !== 'ทั้งหมด' && !tambonVillages.includes(village) && (
+                    <option value={village}>{village}</option>
+                  )}
                   {tambonVillages.map((v) => (
                     <option key={v} value={v}>
                       {v}

@@ -713,6 +713,9 @@ export const ScreeningForm: React.FC<ScreeningFormProps> = ({
                   onChange={(e) => setVillageName(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none bg-white font-medium"
                 >
+                  {villageName && !availableVillages.includes(villageName) && (
+                    <option value={villageName}>{villageName}</option>
+                  )}
                   {availableVillages.map((v) => (
                     <option key={v} value={v}>
                       {v}
